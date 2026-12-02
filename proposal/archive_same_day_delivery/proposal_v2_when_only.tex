@@ -1,0 +1,62 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\sect}[1]{\vspace{4pt}{\normalsize\bfseries #1}\par}
+\begin{document}
+
+{\large\bfseries Dispatch Now or Wait? Compactness-Aware RL for Same-Day Delivery}\\
+6.7920 Reinforcement Learning, Fall 2026 \textperiodcentered{} Maria Arakelyan and Rafael Ribeiro
+
+We will learn when delivery trucks should leave the distribution center in an Amazon-style same-day delivery system, and study how rewarding compact routes changes that decision and what it costs in on-time service.
+
+\sect{Challenge}
+In same-day delivery, orders reach the distribution center throughout the day and trucks must return to reload. Each time a truck is free, the operator faces a core trade-off: dispatch now (fast, but small and scattered batches) or wait (bigger, denser batches, but less time before deadlines). Klapp, Erera \& Toriello formalized this as the Dynamic Dispatch Waves Problem and solved it with DP, rollout and approximate LPs, but for a single vehicle and mostly on a line~[1,2]. Later work handles multiple vehicles with anticipatory heuristics~[3], approximate DP with hand-crafted basis functions~[4], deep Q-learning for order acceptance and assignment~[5], or PPO for meal-delivery dispatch with objective weights inferred from data~[6]. None includes route shape in the objective. Practitioners also want compact routes, which drivers prefer and which are thought to be more robust~[7,8], but compactness has only been studied when all orders are known in advance~[7].
+
+\sect{Problem}
+$N$ trucks with capacity $Q$ serve orders that arrive at random times and locations, concentrated in a few high-demand neighborhoods, with all deliveries due by the end of the day. We plan to extend prior work in three ways: (i) deep RL for the \emph{dispatch-timing} decision itself, in 2D with multiple trucks; (ii) validation against exact DP on small instances; (iii) route compactness as an explicit objective.
+
+\sect{Modeling and formulation}
+Discrete-time MDP with a decision epoch every $\Delta$ amount of time over a service day.
+\begin{itemize}
+  \item \textbf{State:} time of day; waiting orders summarized as counts per zone (a fixed partition of the map) and the tightest remaining slack; each truck's status (at the center, or returning at time $\tau_k$).
+  \item \textbf{Action:} for each idle truck, dispatch or wait. A fixed rule builds the batch $B_t$ (fill up to $Q$ from the fullest zone, then adjacent zones) and a nearest-neighbor + 2-opt heuristic orders the stops, so RL learns only \emph{when} to go.
+  \item \textbf{Transition:} orders arrive as a Poisson process with a Gaussian-mixture spatial density; trucks return after their route time.
+  \item \textbf{Reward:} with $a_t\in\{0,1\}$, route length $d(B_t)$, compactness $C(B_t)$ (mean stop distance to the route centroid) and $U_T$ orders left undelivered at the end of the day,
+  \[ r_t = a_t\big(|B_t| - \alpha\, d(B_t) - \lambda\, C(B_t)\big) - \beta\, U_T\,\mathbf{1}[t=T]. \]
+\end{itemize}
+
+\sect{Proposed approach}
+A minimal Gymnasium simulator, capped at one week of work. For ground truth, an exact DP on a small instance (1 truck, 3 zones, at most 4 orders per zone). We train PPO and DQN (Stable-Baselines3) and compare against:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Baseline & Rule \\ \midrule
+Dispatch immediately & Leave whenever a truck is free and orders are waiting \\
+Threshold & Wait until $N$ orders are waiting or slack falls below $s$ (tuned) \\
+Fixed waves & Dispatch at set times, as in many real operations \\
+Exact DP / hindsight optimum & Optimum on small instances / upper bound with all orders known \\ \bottomrule
+\end{tabular}
+\end{center}
+\textbf{Experiments:} gap to the DP optimum on small instances; gains over baselines as arrival rate, fleet size and demand clustering vary (H1); sweep $\lambda$ to trace the trade-off frontier and plot when the policy chooses to wait (H2); 5+ seeds per configuration.
+\textbf{Risks:} tuned threshold rules may be hard to beat, so we will explain where and why RL helps or fails. If time allows, we will let RL also choose \emph{which zone} to serve.
+
+{\footnotesize
+\textbf{References.}
+[1] Klapp, Erera \& Toriello (2018), \emph{Transp.\ Sci.}\ 52(2).
+[2] Klapp, Erera \& Toriello (2018), \emph{EJOR} 271(2).
+[3] Voccia, Campbell \& Thomas (2019), \emph{Transp.\ Sci.}\ 53(1).
+[4] van Heeswijk, Mes \& Schutten (2019), \emph{Transp.\ Sci.}
+[5] Chen, Ulmer \& Thomas (2022), \emph{EJOR}.
+[6] Wang et al.\ (2025), \emph{Transp.\ Sci.}, doi:10.1287/trsc.2025.0149.
+[7] Rocha, Aloise, Aloise \& Contardo (2022), \emph{Comput.\ Oper.\ Res.}
+[8] Gretton, ``Beyond satisfaction: Optimising the visual attractiveness of routes,'' ANU.
+\par}
+
+\end{document}

@@ -1,0 +1,278 @@
+% 6.7920 final project deck. Build with ./build.sh  ->  slides.pdf (10 slides) and slides_notes.pdf (each slide + notes page).
+\documentclass[aspectratio=169,10pt]{beamer}
+\ifdefined\notesmode\else\def\notesmode{0}\fi
+\if\notesmode1\setbeameroption{show notes}\fi
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor}
+\graphicspath{{../project/}}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\color{gray}\insertframenumber\hspace{1em}\vspace{0.6em}}
+\definecolor{ink}{HTML}{222222}\definecolor{accent}{HTML}{257DE0}\definecolor{good}{HTML}{00A07F}
+\setbeamercolor{frametitle}{fg=ink}\setbeamercolor{title}{fg=ink}\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{itemize item}{fg=accent}\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{note page}{\vspace{0.5em}\small\insertnote}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\take}[1]{\par\vspace{0.4em}{\color{good}\textbf{Takeaway:} #1}}
+
+\title{Does Self-Play Learn to Bluff?}
+\subtitle{Equilibrium learning from toy poker to Hold'em}
+\author{Maria Arakelyan \and Rafael Ribeiro}
+\institute{6.7920 Reinforcement Learning, Fall 2026}
+\date{}
+
+\begin{document}
+
+% ---------------------------------------------------------------- 1
+\begin{frame}
+\titlepage
+\note{
+\textbf{(30 s)} Poker is the classic test for learning in imperfect-information games: good play has to be randomized and has to bluff.
+The simplest way to train a game agent is self-play: run a standard RL algorithm (here PPO) against a copy of itself.
+Our question: does that simple recipe find a Nash equilibrium, and if not, which cheap fixes help?
+We answer it on a ladder of four poker games, from a toy game with a closed-form answer up to real heads-up limit Hold'em.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 2
+\begin{frame}{The question, and how we measure the answer}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+\item Two-player zero-sum, imperfect information. Train a policy profile $\pi=(\pi_1,\pi_2)$ by \textbf{self-play PPO}.
+\item \textbf{Exploitability}: how much a best-responding opponent wins,
+\[\varepsilon(\pi)=\tfrac12\Big[\max_{\pi_1'}u_1(\pi_1',\pi_2)+\max_{\pi_2'}u_2(\pi_1,\pi_2')\Big],\]
+$\varepsilon=0$ exactly at a Nash equilibrium.
+\item Computable exactly for small games; in Hold'em we can only bound it from below (play against strategies that exploit).
+\end{itemize}
+\end{column}
+\begin{column}{0.42\textwidth}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Game & Evaluation \\ \midrule
+von Neumann poker & exact $\varepsilon$, closed form \\
+Kuhn poker (3 cards) & exact $\varepsilon$ \\
+Leduc Hold'em (6 cards) & exact $\varepsilon$ \\
+Limit Hold'em & matches vs.\ bots \\ \bottomrule
+\end{tabular}
+\vspace{0.6em}
+
+\textbf{Questions}
+\begin{enumerate}\small
+\item Does self-play converge, or cycle?
+\item Do cheap fixes (magnet, opponent pool) help?
+\item Do small-game conclusions carry over to real poker?
+\end{enumerate}
+\end{column}
+\end{columns}
+\note{
+\textbf{(1 min)} Exploitability is the right score because it is what a worst-case opponent can win against you; zero means Nash.
+For von Neumann, Kuhn and Leduc we compute it exactly with a full best response over all information states (OpenSpiel).
+Hold'em is too large for that, so there we measure how much simple exploiting strategies win; that is a lower bound on exploitability.
+The three questions structure the rest of the talk.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 3
+\begin{frame}{Why self-play cycles, and two ways to stop it}
+\centering\includegraphics[width=0.95\textwidth]{figs_cycling.png}
+\begin{itemize}\small
+\item \textbf{Magnet} (our Fix 1): add $\lambda\,\mathrm{KL}(\pi_\theta\,\|\,\pi_{\text{mag}})$ to the PPO loss, with $\pi_{\text{mag}}$ a frozen copy refreshed every 50 updates (magnetic mirror descent, Sokota et al.\ 2023).
+\item \textbf{Opponent pool} (Fix 2): half the games are against past snapshots (fictitious-play flavor). \quad We also track the \textbf{average iterate}.
+\end{itemize}
+\note{
+\textbf{(1.5 min)} Matching pennies, the simplest zero-sum game. Each player runs the softmax policy-gradient / multiplicative-weights update against the other.
+Left: the current policies circle the equilibrium and actually spiral outward: each player keeps best-responding to the other's latest move. This is the cycling we fight in poker.
+Middle: the average of the iterates converges anyway; this is the classic no-regret result behind fictitious play and CFR. But you have to deploy an average policy.
+Right: adding a KL pull toward a reference policy (the magnet) turns the rotation into an inward spiral, so the last iterate itself converges.
+Refreshing the magnet to the current policy every few updates moves the anchor toward Nash (a proximal-point method), instead of converging to a smoothed equilibrium.
+Compare with TRPO/PPO from class: their KL anchor is the policy from one update ago (step-size control); the magnet anchors to a policy from many updates ago (damps the slow back-and-forth between players).
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 4
+\begin{frame}{Setup}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Methods}
+\begin{itemize}\small
+\item Self-play PPO: shared policy--value MLP on OpenSpiel information-state tensors, Monte Carlo returns, clipped objective.
+\item $+$ magnet, $+$ opponent pool, $+$ both.
+\item Baselines: CFR+ (exact reference), tabular MMD, Deep CFR, NFSP.
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\textbf{Engineering}
+\begin{itemize}\small
+\item Kuhn, Leduc and von Neumann poker re-implemented in \textbf{JAX}: rollouts, PPO, pool, magnet all on GPU, many runs in parallel with \texttt{vmap}.
+\item Verified against OpenSpiel: identical observations, legal actions and payoffs on 4{,}000 random games.
+\item MIT ORCD: 25 Leduc runs $\times$ 100M games in $\sim$10 min on one H200; Hold'em on CPU nodes.
+\item All Leduc/Hold'em results: 3--5 seeds.
+\end{itemize}
+\end{column}
+\end{columns}
+\note{
+\textbf{(1 min)} The JAX rewrite is what made the Leduc study possible: on a laptop one sweep took hours; on an H200 a full 25-run sweep of 100M games each takes about ten minutes.
+We checked the JAX games against OpenSpiel bit for bit, so exploitability numbers are comparable to the baselines.
+Hold'em uses OpenSpiel's universal\_poker with a PyTorch PPO, 20M self-play hands per run.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 5
+\begin{frame}{von Neumann poker: self-play learns to bluff}
+\centering\includegraphics[width=\textwidth]{figs_vn_methods.png}
+\vspace{-0.3em}
+\begin{itemize}\small
+\item Hands $x,y\sim U[0,1]$; P1 checks or bets $B$, P2 folds or calls. Equilibrium: bluff with the \emph{weakest} hands, value-bet the strongest.
+\item PPO recovers all three closed-form thresholds within $\approx 0.01$--$0.02$ for $B\in\{0.5,1,2,4\}$ (e.g.\ $B=1$: learned $(0.098, 0.708, 0.393)$ vs.\ $(0.1, 0.7, 0.4)$). Magnet gives the best last iterate (0.010).
+\end{itemize}
+\note{
+\textbf{(1 min)} Each player draws a uniform hand. The optimal strategy is counterintuitive: player 1 bets with the very worst hands (bluffs) and the very best (value bets), and checks in between. Player 2 calls above a threshold.
+Middle and right panels: learned betting and calling probabilities versus the closed form (black). All variants learn to bluff in exactly the right region.
+So in a simple game, yes, self-play learns to bluff. The question is what happens as games get bigger.
+Detail if asked: P2 has a continuum of optimal strategies; exact MMD picked a mixed one (calls 1/3 of the time on middling hands), while sample-based PPO learns the threshold rule.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 6
+\begin{frame}{Kuhn poker: the magnet cuts exploitability about $4\times$}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & last iterate & average \\ \midrule
+CFR+ (exact reference) & \multicolumn{2}{c}{$<10^{-4}$} \\
+MMD (tabular) & \multicolumn{2}{c}{0.005} \\
+Deep CFR & \multicolumn{2}{c}{0.032} \\
+NFSP & \multicolumn{2}{c}{0.23} \\ \midrule
+PPO self-play & 0.197 & 0.138 \\
+PPO + pool & 0.236 & 0.141 \\
+PPO + magnet & \textbf{0.048} & 0.030 \\
+PPO + magnet + pool & 0.045 & \textbf{0.017} \\ \bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.42\textwidth}
+\begin{itemize}\small
+\item Exploitability in chips/hand; PPO rows: 3 seeds, 2M games.
+\item Plain PPO's last iterate stays far from Nash; the magnet fixes most of it.
+\item The pool alone does not help.
+\item Tabular methods still win in tiny games.
+\end{itemize}
+\end{column}
+\end{columns}
+\note{
+\textbf{(45 s)} Kuhn is three cards, one betting round; game value is -1/18 and CFR+ reproduces it.
+Plain self-play PPO plateaus around 0.2 chips per hand. Adding the magnet brings it to about 0.05, a fourfold improvement; averaging helps further.
+The opponent pool alone does nothing here. Keep that in mind: it is a pattern across the whole ladder.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 7
+\begin{frame}{Leduc Hold'em: the magnet works, if it is strong enough}
+\centering\includegraphics[width=0.92\textwidth]{figs_magnet_sweep.png}
+\vspace{-0.3em}
+\take{Kuhn's $\lambda=0.2$ is too weak for Leduc's larger payoffs. Above a threshold ($\lambda\approx0.5$--$1$), the last iterate drops from $1.5$--$2.5$ to $\approx0.6$--$0.8$, and the average iterate keeps improving with $\lambda$, reaching 0.22: below our (untuned) Deep CFR and MMD runs.}
+\note{
+\textbf{(1.5 min)} Leduc: six cards, two betting rounds, about 900 information states. Five seeds per setting, 100M self-play games per run.
+Left: last iterate. Without a magnet, and with Kuhn's 0.2, exploitability ends between 1.4 and 2.5 chips per hand.
+From lambda 0.5 (64k batch) or 1 (16k batch), it drops to about 0.6 to 0.8, and is roughly flat beyond that (differences within seed noise): the exact value does not matter once it is strong enough. The smaller batch needs a slightly stronger magnet and is noisier.
+Right: the average iterate improves steadily with the magnet, down to 0.22, which is better than our Deep CFR and tabular MMD runs. Caveat: those baselines were short, untuned laptop runs; CFR+ reaches 0.0003, so a large gap to exact solvers remains.
+Why a threshold? Leduc's pots are up to about 6x Kuhn's, so the reward signal is larger relative to the KL term; the magnet has to be scaled with the payoffs.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 8
+\begin{frame}{Leduc: without regularization, more self-play makes it \emph{worse}}
+\centering\includegraphics[width=0.74\textwidth]{figs_leduc_gpu.png}\par
+\vspace{-0.2em}
+{\small Plain PPO is best after $\sim$2--13M games, then drifts up (4k batch: ends at 3.2, worse than an untrained policy, $\approx$2.2). Larger batches reduce the noise but not the drift; the magnet ($\lambda=1$) stays flat. Opponent pool: no consistent gain.}
+\note{
+\textbf{(1 min)} Same experiment over training time, three batch sizes. Top row last iterate, bottom row average iterate, log x-axis.
+The surprising part: plain self-play gets worse the longer you train. Its best exploitability is reached early, and then it drifts; at the smallest batch it ends up more exploitable than a random policy.
+Bigger batches remove most of the seed-to-seed noise, but the upward drift remains. The magnet keeps both the last and the average iterate flat.
+This is the cycling picture from slide 3, now in a real game: without an anchor, the players chase each other away from equilibrium.
+Pool results are in the backup slide: it sometimes damps the drift but never beats the magnet, and adding it on top of the magnet does not help.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 9
+\begin{frame}{Limit Hold'em: every self-play agent loses to ``always raise''}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\centering\includegraphics[width=0.92\textwidth]{figs_holdem_folds_compact.png}\\[-0.2em]
+{\scriptsize Facing always-raise, 3 seeds per variant. A sensible player folds only hopeless hands.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}\small
+\item 4 variants $\times$ 3 seeds, 20M self-play hands each. All beat a random bot, \textbf{all lose 700--1{,}700 mbb/hand to always-raise}, and to held-out aggressive bots (raise on turn/river: $-600$ to $-1{,}000$).
+\item Why: fold decisions barely depend on the cards. Agents fold 9--24\% of hands they are \emph{winning}; 29--48\% of all folds were ahead.
+\item In self-play, a raise meant strength, so the agent learned to react to the \emph{betting}, not its hand. Against an opponent whose raises carry no information, that misfires.
+\end{itemize}
+\end{column}
+\end{columns}
+\note{
+\textbf{(1.5 min)} In real poker we cannot compute exploitability, so we look for cheap exploits. A trivial bot that always raises beats every self-play agent by 0.7 to 1.7 big blinds per hand; a near-equilibrium bot would crush it.
+The diagnostic: we let each agent play always-raise and record its fold probability against its actual chance of winning at showdown. A good player folds hopeless hands and never folds above pot odds (about 25\%). Our agents' curves are almost flat: they fold good and bad hands at similar rates.
+Explanation: in self-play the opponent only raises with strong hands, so folding to raises is correct against that opponent, and nobody in training ever bluffs relentlessly. The pool variants are slightly better (pool + magnet is best in the tournament) but none fixes it.
+This is the same failure as in Leduc, visible without an exact best response: self-play converges to something good against itself, not against everyone.
+}
+\end{frame}
+
+% ---------------------------------------------------------------- 10
+\begin{frame}{Can we fix it? And takeaways}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Fix experiment (Hold'em, 3 seeds)}
+\begin{itemize}\small
+\item Magnet scaled up ($\lambda=1$, as Leduc suggests) \todo{result}
+\item Rule bots (always-raise/call) mixed into training opponents \todo{result}
+\item Test on \emph{held-out} bots never seen in training: raise preflop, bet flop, raise turn/river, raise 70\%. \todo{figure}
+\end{itemize}
+\todo{one-line answer: real fix or whack-a-mole?}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Takeaways}
+\begin{enumerate}\small
+\item Self-play learns to bluff in simple games, but its last iterate cycles, and \textbf{gets worse with more training}.
+\item A refreshed \textbf{KL magnet} fixes most of it where we can measure exactly, \textbf{if scaled to the payoffs}. The opponent pool alone does not.
+\item In real poker, self-play agents stay \textbf{exploitable by trivial strategies}; the leak is easy to diagnose.
+\item Beyond cheap fixes: equilibrium solvers (CFR) or population methods (PSRO, leagues).
+\end{enumerate}
+\end{column}
+\end{columns}
+\note{
+\textbf{(1.5 min)} \todo{fill in once the Hold'em fix runs are back.}
+The fix experiment asks whether the always-raise leak can be closed cheaply, and whether closing it makes the agent robust or just good against one bot. The held-out bots are the test: a fix that only learns "call always-raise" should still lose to late aggression.
+Takeaways: (read the four points). The common thread across all four games: self-play optimizes against itself; you need either regularization toward an anchor, an averaging/regret method, or a population of opponents to get robustness.
+AI disclosure: we used generative AI to help write code and slides; experiments, analysis choices and conclusions are our own. \todo{adjust wording to match course policy}
+}
+\end{frame}
+
+% ---------------------------------------------------------------- backup
+\appendix
+\begin{frame}{Backup: Leduc batch size $\times$ magnet $\times$ pool (3 seeds, 100M games)}
+\small\centering
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+& & \multicolumn{2}{c}{last iterate} & average \\
+batch & magnet & no pool & pool 0.5 & (no pool) \\ \midrule
+4{,}096 & 0 & 3.21 & 2.55 & 1.42 \\
+ & 1.0 & 1.69 & 2.27 & 0.96 \\
+16{,}384 & 0 & 1.91 & 1.34 & 1.14 \\
+ & 1.0 & 0.78 & 1.05 & 0.41 \\
+65{,}536 & 0 & 1.57 & 1.41 & 0.98 \\
+ & 1.0 & 0.67 & 0.67 & 0.32 \\ \bottomrule
+\end{tabular}
+\note{Pool sometimes damps the drift without a magnet (e.g.\ 16k: 1.91 to 1.34) but never beats magnet 1.0 alone, and adding it to the magnet is neutral or worse.}
+\end{frame}
+
+\begin{frame}{Backup: Hold'em tournament and held-out bots}
+\centering
+\includegraphics[width=0.95\textwidth]{figs_holdem_seeds.png}\\
+\includegraphics[width=0.6\textwidth]{figs_holdem_robust.png}
+\note{Round robin with 20k duplicate deals: always-raise first (+1038 mbb/hand); PPO + pool + magnet best of the learners (+94); plain PPO (-123). Held-out bots: every variant loses to late aggression.}
+\end{frame}
+
+\end{document}

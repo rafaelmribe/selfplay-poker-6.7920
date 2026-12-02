@@ -1,0 +1,27 @@
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+
+# training state (large, regenerable); trained Hold'em agents ARE kept
+code/checkpoints/jax/
+code/checkpoints/resume/
+code/logs/
+*.tmp
+
+# LaTeX build files
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# course materials (not ours to publish)
+proposal/6.7920 Past Project Abstracts.pdf
+proposal/archive_same_day_delivery/*.pptx

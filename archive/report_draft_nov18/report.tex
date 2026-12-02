@@ -1,0 +1,113 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\setlist{nosep,leftmargin=*}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{../../figures/}}
+
+\title{Does Self-Play Learn to Bluff?\\Equilibrium Learning from Toy Poker to Hold'em}
+\author{Maria Arakelyan \and Rafael Ribeiro\\ 6.7920 Reinforcement Learning, Fall 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Self-play reinforcement learning is the simplest way to train agents for two-player zero-sum games, but in imperfect-information games its policies can cycle instead of converging to a Nash equilibrium. We compare tabular and deep equilibrium-learning methods (CFR+, MMD, NFSP, Deep CFR and self-play PPO) on a ladder of poker games where exploitability is exactly computable (von Neumann poker, Kuhn poker, Leduc Hold'em), and test two cheap fixes to self-play PPO: an opponent pool of past snapshots and an MMD-style ``magnet'' KL penalty. To run large sweeps we reimplement the games and PPO in JAX, verified bit-for-bit against OpenSpiel. \todo{one-sentence headline result once the GPU sweeps are in.}
+\end{abstract}
+
+\section{Introduction}
+Poker requires randomized play and bluffing, which makes it the standard testbed for learning in imperfect-information games~\cite{bowling2015}. Regret-minimization methods such as CFR~\cite{zinkevich2007} and CFR+~\cite{tammelin2014} provably converge (on average) to Nash equilibria and underpin superhuman poker bots, and neural variants (NFSP~\cite{heinrich2016}, Deep CFR~\cite{brown2019}) scale them. A simpler alternative is to run a single-agent algorithm like PPO in self-play, but because each player keeps best-responding to the other, the policies can oscillate around the equilibrium. Recent work revives this approach: magnetic mirror descent (MMD) converges in the last iterate~\cite{sokota2023}, tuned PPO matches FP-, DO- and CFR-based deep methods on exactly-evaluated benchmarks~\cite{rudolph2026}, and regularized alternating policy gradient provably converges~\cite{kalogiannis2025}.
+
+\textbf{Questions.} (1) How do tabular and deep methods compare on a common exploitability-vs-compute scale? (2) Do an opponent pool and a magnet KL penalty reduce cycling in self-play PPO? (3) Do conclusions from small exactly solvable games carry over to larger ones? \textbf{Contributions.} \todo{finalize} (i) a verified JAX implementation of Kuhn, Leduc and von Neumann poker with exact exploitability; (ii) a controlled study of PPO fixes across three exactly solvable games; (iii) evidence that batch size, not the fix, dominates PPO's behaviour on Leduc; (iv) a limit Hold'em tournament.
+
+\section{Background}
+\textbf{Games.} A two-player zero-sum extensive-form game with imperfect information. A policy profile $\pi=(\pi_1,\pi_2)$ maps information states to action distributions; $u_i(\pi)$ is player $i$'s expected payoff. \textbf{Exploitability} is
+\[
+\varepsilon(\pi)=\tfrac12\Big[\max_{\pi_1'}u_1(\pi_1',\pi_2)+\max_{\pi_2'}u_2(\pi_1,\pi_2')\Big],
+\]
+the average gain of a best-responding opponent; $\varepsilon(\pi)=0$ iff $\pi$ is a Nash equilibrium. We report it in chips per hand (NashConv$/2$, OpenSpiel's convention).
+
+\textbf{Von Neumann poker}~\cite{ferguson2003}. Each player antes 1 and draws $x,y\sim U[0,1]$. Player 1 checks (showdown for the antes) or bets $B$; player 2 then folds or calls. The unique optimal strategy for player 1 bets iff $x<a$ (bluff) or $x>b$ (value bet) and player 2's admissible optimal strategy calls iff $y>c$, with $a=\frac{B}{(B+1)(B+4)}$, $b=\frac{B^2+4B+2}{(B+1)(B+4)}$, $c=\frac{B(B+3)}{(B+1)(B+4)}$ and game value $a$ (for $B=2$: $a=1/9$, $b=7/9$, $c=5/9$). Player 2 has a continuum of other optimal strategies. \textbf{Kuhn poker} (3 cards, value $-1/18$) and \textbf{Leduc Hold'em} (6 cards, two betting rounds, 936 information states) are the standard small benchmarks~\cite{southey2005}. \textbf{Heads-up limit Hold'em} is real poker with fixed bet sizes.
+
+\section{Methods}
+\textbf{Baselines.} CFR+ (tabular reference), MMD with dilated entropy (tabular, last-iterate), NFSP and Deep CFR (OpenSpiel PyTorch implementations~\cite{lanctot2019}).
+
+\textbf{Self-play PPO.} One shared policy-value network (MLP, two hidden layers) takes OpenSpiel's information-state tensor. Each update plays $N$ games of the current policy against itself, uses Monte Carlo returns ($\gamma=1$, terminal reward only) with a learned value baseline, and optimizes the clipped PPO objective for 4 epochs.
+
+\textbf{Fix 1: opponent pool.} With probability $p_{\text{pool}}$ a game is played against a uniformly sampled snapshot from the last $K$ saved copies of the policy (saved every $k$ updates), and only the learner's decisions are trained on, a fictitious-play-like smoothing.
+
+\textbf{Fix 2: magnet.} We add $\lambda\,\mathrm{KL}(\pi_\theta\,\|\,\pi_{\text{mag}})$ to the loss, where $\pi_{\text{mag}}$ is a frozen copy of the policy refreshed every $m$ updates, in the spirit of MMD~\cite{sokota2023} and R-NaD~\cite{perolat2022}.
+
+\textbf{Evaluation.} Exact exploitability after each chunk of training, for the current policy (last iterate) and for the running average of evaluated policies (average iterate). Von Neumann poker is evaluated on a 1000-point hand grid; Kuhn and Leduc with OpenSpiel's best response over all information states.
+
+\textbf{Implementation.} We wrote Kuhn, Leduc and von Neumann poker in JAX so that rollouts, updates, pool and magnet all run on an accelerator and many runs (seeds $\times$ hyperparameters) train in parallel with \texttt{vmap}. Observations reproduce OpenSpiel's information-state tensors bit for bit, which we verified on 4{,}000 random games (15{,}000+ decisions); the von Neumann game reproduces the closed-form value for $B\in\{1,2,4\}$. GPU runs use MIT ORCD.
+
+\section{Results}
+\subsection{Von Neumann poker}
+\textbf{Exact dynamics.} With full-information updates on the hand grid, naive self-play's last iterate oscillates (exploitability $\approx0.01$) while its average converges ($4\cdot10^{-4}$), and MMD's last iterate converges to $\approx0.002$. MMD also selects a different optimal-looking strategy for player~2: it calls with probability $\approx1/3$ on middling hands rather than using the threshold rule.
+
+\textbf{Sample-based PPO} (JAX, 4{,}096 games per update, 4.1M games per run, 3 seeds; Fig.~\ref{fig:vn}). All variants learn to bluff with the weakest hands and value-bet the strongest. Final exploitability (last iterate / average iterate): PPO $0.015/0.013$; PPO+pool $0.029/0.022$; PPO+magnet $\mathbf{0.010}/0.009$; PPO+magnet+pool $0.012/\mathbf{0.008}$. Unlike exact MMD, sample-based PPO's player~2 converges to (a smoothed version of) the threshold rule. Across bet sizes $B\in\{0.5,1,2,4\}$, PPO+magnet recovers all three closed-form thresholds to within about $0.01$--$0.02$ (Fig.~\ref{fig:vnbets}); for example at $B=1$ it learns $(a,b,c)=(0.098,0.708,0.393)$ vs.\ $(0.1,0.7,0.4)$.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figs_vn_methods.png}
+\caption{Von Neumann poker, $B=2$. Left: exploitability (mean and range over 3 seeds). Middle/right: learned betting and calling probabilities vs.\ the closed-form equilibrium.}\label{fig:vn}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=0.8\linewidth]{figs_vn_bets.png}
+\caption{Learned thresholds (dots, 3 seeds) vs.\ theory (lines) as the bet size varies, and final exploitability.}\label{fig:vnbets}
+\end{figure}
+
+\subsection{Kuhn and Leduc}
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & Kuhn & Leduc \\ \midrule
+CFR+ & $<10^{-4}$ & 0.0003 \\
+MMD (tabular) & 0.005 & 0.48 \\
+Deep CFR & 0.032 & 0.36 \\
+NFSP & 0.23 & 0.65 \\
+PPO self-play (last / average iterate) & 0.197 / 0.138 & 0.98 / 0.64 \\
+PPO + magnet & 0.048 / 0.030 & 1.04--2.1 (best avg.\ 0.55) \\
+PPO + opponent pool & 0.236 / 0.141 & 0.82 / 0.65 \\
+PPO + magnet + pool & 0.045 / 0.017 & 1.12 / 0.65 \\ \bottomrule
+\end{tabular}
+\caption{Exploitability (chips/hand). Baselines: one run each. PPO rows: mean over 3 seeds; Kuhn with the JAX trainer (2M games, 4{,}096 games/update), Leduc with the PyTorch trainer (2M games, 256 games/update, best magnet/pool setting shown). \todo{replace Leduc PPO rows with GPU large-batch results.}}
+\end{table}
+On Kuhn the magnet cuts PPO's exploitability about fourfold. On Leduc with small batches it does not help, and seed-to-seed variation is large (standard deviation up to 1.4). With 16{,}384 games per update the variation drops to 0.01--0.03, suggesting gradient noise dominated the small-batch results. \todo{GPU sweep: batch size $\times$ magnet $\times$ pool, 3 seeds.}
+
+\subsection{Limit Hold'em}
+Laptop-scale runs (1M self-play hands per variant, one seed; evaluation by duplicate matches, 2{,}000 deals during training and 20{,}000 in the tournament). Early in training every variant beats all three fixed bots (e.g.\ $+1{,}000$ to $+1{,}350$ mbb/hand against the always-raise bot at 100k hands). With more self-play they \emph{degrade}: by 1M hands every variant loses to the always-raise bot (plain PPO $-1{,}670$, magnet $-1{,}220$, pool $-500$, magnet+pool $-330$ mbb/hand), and plain PPO no longer beats a random bot (Fig.~\ref{fig:holdem}). In the round robin the always-raise bot finishes first (mean $+785$ mbb/hand), followed by PPO+pool ($+325$) and PPO+magnet ($+125$); plain PPO is second to last ($-323$). The policies specialize against their own recent play (e.g.\ folding too often to raises, since in self-play raises signal strong hands) and become trivially exploitable: the same cycling seen in the small games, now visible without an exact best response. The opponent pool helps most, but no variant prevents the drift at this budget. \todo{repeat with 3 seeds and 20M hands on ORCD.}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figs_holdem_training.png}
+\caption{Limit Hold'em: win rate of each PPO variant against fixed bots during self-play training (one seed).}\label{fig:holdem}
+\end{figure}
+
+\section{Discussion and limitations}
+\todo{what transfers across the ladder; which fix matters; cost of exact evaluation; Hold'em evaluated only head-to-head.}
+
+\section{Conclusion}
+\todo{}
+
+\begin{thebibliography}{99}\small
+\bibitem{bowling2015} M. Bowling, N. Burch, M. Johanson, O. Tammelin. Heads-up limit hold'em poker is solved. \emph{Science} 347, 2015.
+\bibitem{zinkevich2007} M. Zinkevich, M. Johanson, M. Bowling, C. Piccione. Regret minimization in games with incomplete information. \emph{NeurIPS}, 2007.
+\bibitem{tammelin2014} O. Tammelin. Solving large imperfect information games using CFR+. arXiv:1407.5042, 2014.
+\bibitem{heinrich2016} J. Heinrich, D. Silver. Deep reinforcement learning from self-play in imperfect-information games. arXiv:1603.01121, 2016.
+\bibitem{brown2019} N. Brown, A. Lerer, S. Gross, T. Sandholm. Deep counterfactual regret minimization. \emph{ICML}, 2019.
+\bibitem{sokota2023} S. Sokota et al. A unified approach to reinforcement learning, quantal response equilibria, and two-player zero-sum games. \emph{ICLR}, 2023.
+\bibitem{rudolph2026} M. Rudolph, N. Lichtl\'e, S. Mohammadpour et al. Reevaluating policy gradient methods for imperfect-information games. \emph{ICLR}, 2026.
+\bibitem{kalogiannis2025} F. Kalogiannis, G. Farina. Policy gradient methods converge globally in imperfect-information extensive-form games. \emph{NeurIPS}, 2025.
+\bibitem{perolat2022} J. Perolat et al. Mastering the game of Stratego with model-free multiagent reinforcement learning. \emph{Science} 378, 2022.
+\bibitem{ferguson2003} C. Ferguson, T. Ferguson. On the Borel and von Neumann poker models. \emph{Game Theory and Applications} 9, 2003.
+\bibitem{southey2005} F. Southey et al. Bayes' bluff: opponent modelling in poker. \emph{UAI}, 2005.
+\bibitem{lanctot2019} M. Lanctot et al. OpenSpiel: a framework for reinforcement learning in games. arXiv:1908.09453, 2019.
+\end{thebibliography}
+
+\end{document}

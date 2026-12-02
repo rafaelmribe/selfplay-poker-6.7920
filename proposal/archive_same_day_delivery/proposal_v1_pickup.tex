@@ -1,0 +1,65 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\sect}[1]{\vspace{4pt}{\normalsize\bfseries #1}\par}
+\begin{document}
+
+{\large\bfseries Compact Dispatch for Dynamic Vehicle Routing}\\
+6.7920 Reinforcement Learning, Fall 2026 \textperiodcentered{} Maria Arakelyan and Rafael Ribeiro
+
+We will learn real-time dispatch policies for same-day delivery that trade off travel cost against route compactness, and test whether rewarding compactness also improves service under uncertain demand.
+
+\sect{Challenge}
+In same-day delivery, requests arrive while vehicles are already en route, and each must be assigned immediately. Practitioners prefer compact, non-overlapping routes: drivers execute them more easily and they are thought to be more robust to disruption~[3]. Compactness has been studied as a second objective in static routing~[2,4], while RL and approximate dynamic programming for dynamic routing optimize cost or service only~[1,5]. We found almost no work on compactness in the dynamic, stochastic setting.
+
+\sect{Problem}
+$K$ vehicles leave a distribution center and serve requests that arrive randomly over a working day, concentrated in a few high-demand neighborhoods. When a request arrives, the dispatcher assigns it to a vehicle or rejects it; assignments cannot be undone. The problem is sequential: today's assignment changes which future requests can be served cheaply. Hypotheses:
+\begin{enumerate}
+  \item[\textbf{H1}] An RL dispatcher learns anticipatory ``soft territories'' that myopic insertion heuristics miss, reaching better compactness at little cost in distance.
+  \item[\textbf{H2}] A moderate compactness penalty acts as a regularizer, raising the number of requests served compared with optimizing distance alone.
+\end{enumerate}
+
+\sect{Modeling and formulation}
+Event-driven MDP with one decision epoch per request arrival.
+\begin{itemize}
+  \item \textbf{State:} time of day; each vehicle's position, planned route length and stop centroid; the new request's location.
+  \item \textbf{Action:} assign to vehicle $k\in\{1,\dots,K\}$ or reject ($K{+}1$ discrete actions). A fixed cheapest-insertion heuristic places the request within the chosen route, so RL learns only the assignment.
+  \item \textbf{Transition:} vehicles move at constant speed on $[0,1]^2$; requests arrive as a Poisson process with a Gaussian-mixture spatial density.
+  \item \textbf{Reward:} with $\Delta d_t$ the added travel distance and $\Delta C_t$ the change in compactness,
+  \[ r_t = \mathbf{1}[\text{served}] - \alpha\,\Delta d_t - \lambda\,\Delta C_t . \]
+\end{itemize}
+$C$ is the mean distance of each stop to its route centroid; as a robustness check we also report convex-hull overlap between vehicles, since the literature has no single definition~[6].
+
+\sect{Proposed approach}
+A minimal Gymnasium simulator, capped at one week (no capacities, time windows or traffic in v1). We train PPO and DQN (Stable-Baselines3) and compare against:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Baseline & Role \\ \midrule
+Nearest vehicle & Simple strawman \\
+Greedy cheapest insertion & Standard myopic heuristic, strong on distance \\
+Static $k$-means territories & Strong compactness baseline \\
+Hindsight optimum (OR-Tools, $K=2$--$3$, $\sim$20 requests) & Upper bound with all requests known \\ \bottomrule
+\end{tabular}
+\end{center}
+\textbf{Experiments:} sweep $\lambda$ to trace the distance--compactness trade-off (H1); measure requests served against $\lambda$ under dispersed vs.\ clustered demand and varied arrival rates (H2); visualize learned assignment maps; 5+ seeds per configuration.
+\textbf{Risks:} greedy insertion is hard to beat on distance, so the main result may be the trade-off curve; negative results will be explained. Routes vary in length, so we start with fixed-size features; graph-based policies are a stretch goal.
+
+{\footnotesize
+\textbf{References.}
+[1] Akkerman, Mes \& van Jaarsveld (2024), \emph{Comput.\ Ind.\ Eng.}
+[2] Cerrone et al.\ (2017), \emph{Networks}.
+[3] Gretton, ``Beyond satisfaction: Optimising the visual attractiveness of routes,'' ANU.
+[4] Rocha, Aloise, Aloise \& Contardo (2022), \emph{Comput.\ Oper.\ Res.}
+[5] Ulmer, Goodson, Mattfeld \& Hennig (2019), \emph{Transp.\ Sci.}\ 53(1):185--202.
+[6] arXiv:2405.00068.
+\par}
+
+\end{document}

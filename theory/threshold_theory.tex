@@ -1,0 +1,143 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{claim}{Claim}
+\theoremstyle{remark}\newtheorem*{remark}{Remark}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\selfcheck}[1]{\par\smallskip\noindent\textcolor{teal}{\textbf{Check yourself.}} #1\par\smallskip}
+
+\title{Why the magnet needs a minimum strength,\\ and how that strength should scale with the payoffs}
+\author{Working note for the 6.7920 poker project (draft for analysis)}
+\date{December 1, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+On Leduc Hold'em, a KL magnet only helped self-play PPO above a strength threshold ($\lambda\gtrsim0.5$--$1$), while $\lambda=0.2$ (enough on Kuhn poker) did nothing. We conjectured that the threshold is set by the game's payoff scale. This note makes the conjecture precise on the simplest zero-sum game, matching pennies with payoffs scaled by $R$. For the proximal (MMD) update with step size $\eta$, the last iterate converges if and only if $\alpha>\alpha^*(\eta,R)=(\sqrt{1+\eta^2R^2}-1)/\eta\approx\eta R^2/2$. For any optimizer that is invariant to rescaling the loss (Adam, approximately), the threshold is instead exactly proportional to $R$. With advantage normalization, it does not depend on the reward scale at all. These three regimes give distinct, testable predictions for a reward-rescaling experiment on Leduc.
+\end{abstract}
+
+\section{Setup}
+Two players choose Heads or Tails. Player 1 receives $R\cdot(+1)$ if the choices match and $R\cdot(-1)$ otherwise; player 2 receives the negative. In matrix form $A=R\begin{pmatrix}1&-1\\-1&1\end{pmatrix}$, player 1 maximizes $x^\top A y$ and player 2 minimizes it, with $x=(x_H,1-x_H)$ and $y=(y_H,1-y_H)$. The unique Nash equilibrium is $x_H=y_H=\tfrac12$, and its value is 0.
+
+We work with \emph{logits} $u=\log\frac{x_H}{1-x_H}$ and $v=\log\frac{y_H}{1-y_H}$, so $x_H=\sigma(u)$, the equilibrium is $u=v=0$, and $2x_H-1=\tanh(u/2)$. The payoff advantage of Heads over Tails is
+\[
+q_1(v)=(Ay)_H-(Ay)_T=2R\,(2y_H-1)=2R\tanh(v/2)\quad\text{for player 1},\qquad q_2(u)=-2R\tanh(u/2)\quad\text{for player 2}.
+\]
+
+\paragraph{Magnet.} Each player is regularized toward a magnet $\rho$ with strength $\alpha$ (written $\lambda$ in the PPO loss). We take the uniform magnet $\rho=(\tfrac12,\tfrac12)$, whose logit is $0$. A magnet refreshed to the current policy every $m$ updates changes the target of the inner loop, not its local stability (see the open points at the end).
+
+\section{Proximal (MMD) update: a quadratic threshold}
+Magnetic mirror descent with the negative-entropy mirror map has the closed form \cite{sokota}
+\[
+x_{t+1}\;\propto\;\big(x_t\,\rho^{\eta\alpha}\,e^{\eta\,A y_t}\big)^{1/(1+\eta\alpha)},
+\]
+and similarly for $y$. In logits, with $\log\rho_H-\log\rho_T=0$, this is
+\begin{equation}\label{eq:mmd}
+u_{t+1}=\frac{u_t+2\eta R\tanh(v_t/2)}{1+\eta\alpha},\qquad
+v_{t+1}=\frac{v_t-2\eta R\tanh(u_t/2)}{1+\eta\alpha}.
+\end{equation}
+With $\alpha=0$ this is plain multiplicative weights (softmax policy gradient in its exact, ``natural'' form).
+
+\begin{proposition}[Local threshold for MMD]\label{prop:mmd}
+The equilibrium $u=v=0$ of \eqref{eq:mmd} is locally asymptotically stable if and only if
+\[
+\alpha\;>\;\alpha^*(\eta,R)\;=\;\frac{\sqrt{1+\eta^2R^2}-1}{\eta}\;=\;\frac{\eta R^2}{2}+O(\eta^3R^4).
+\]
+For $\alpha<\alpha^*$ the iterates spiral outward; for $\alpha=0$ they always do.
+\end{proposition}
+\begin{proof}
+Linearize with $\tanh(z/2)\approx z/2$: $z_{t+1}=M z_t$ for $z=(u,v)^\top$ and
+\[
+M=\frac{1}{1+\eta\alpha}\begin{pmatrix}1&\eta R\\-\eta R&1\end{pmatrix}.
+\]
+The eigenvalues are $\mu_\pm=(1\pm i\eta R)/(1+\eta\alpha)$, with modulus $|\mu|=\sqrt{1+\eta^2R^2}/(1+\eta\alpha)$. Then $|\mu|<1$ iff $(1+\eta\alpha)^2>1+\eta^2R^2$, i.e.\ iff $\alpha>(\sqrt{1+\eta^2R^2}-1)/\eta$. By the linearization theorem for maps, $|\mu|<1$ gives local asymptotic stability and $|\mu|>1$ gives instability. The rotation by angle $\arctan(\eta R)$ per step is why the instability looks like an outward spiral.
+\end{proof}
+\selfcheck{Redo the linearization, including $\tanh(z/2)\approx z/2$ and the eigenvalues. Then verify the expansion $\sqrt{1+\eta^2R^2}-1=\eta^2R^2/2-\eta^4R^4/8+\dots$}
+
+\paragraph{Interpretation.} Each step of play \emph{rotates} the strategy pair by $\arctan(\eta R)$ and \emph{stretches} it by $\sqrt{1+\eta^2R^2}$: discrete-time simultaneous play overshoots. The magnet \emph{contracts} by $1/(1+\eta\alpha)$. Convergence requires the contraction to beat the stretch. The stretch grows like $\eta^2R^2$, so the required strength grows \emph{quadratically} with the payoff scale and linearly with the step size.
+
+\paragraph{Explicit gradient ascent (same scaling).} Gradient ascent on each player's regularized objective $J_1(u)=R(2x_H-1)(2y_H-1)-\alpha\,\KL(x\|\rho)$ uses $\nabla_u J_1=\sigma'(u)\big[2R(2y_H-1)-\alpha u\big]$. The linearization (with $\sigma'(0)=\tfrac14$) has eigenvalues $1-\tfrac{\eta\alpha}{4}\pm i\tfrac{\eta R}{4}$, and the iterates converge iff
+\[
+\alpha_-<\alpha<\alpha_+,\qquad \alpha_\pm=\frac{4\pm\sqrt{16-\eta^2R^2}}{\eta},\qquad \alpha_-=\frac{\eta R^2}{8}+O(\eta^3R^4).
+\]
+The lower threshold again scales like $\eta R^2$. The upper limit appears because an explicit step can overshoot when the regularization is too strong; the proximal update above has no such limit.
+\selfcheck{Derive $\nabla_u\KL(x\|\rho)=u\,\sigma'(u)$ for the uniform $\rho$, and the interval $(\alpha_-,\alpha_+)$. When is it non-empty?}
+
+\section{Scale-invariant optimizers: a linear threshold}
+PPO in our trainer is not plain gradient ascent. It minimizes
+\[
+\mathcal{L}(\theta)=\underbrace{\mathcal{L}_{\text{PG}}(\theta)}_{\propto\,\text{advantages}}+c_v\,\mathcal{L}_V(\theta)+\lambda\,\KL(\pi_\theta\|\pi_{\text{mag}})
+\]
+with \textbf{Adam}. Adam divides each coordinate of the gradient by a running estimate of its root mean square, so multiplying the whole loss by a constant $k>0$ leaves the updates unchanged (up to Adam's small $\varepsilon$).
+
+\begin{claim}[Linear scaling under loss-scale invariance]\label{claim:lin}
+Assume the optimizer's trajectory is unchanged when the loss is multiplied by a constant $k>0$, and that every term in the loss scales linearly with the rewards except the magnet term. Then multiplying all rewards by $c>0$ is equivalent to keeping the rewards and dividing $\lambda$ by $c$. Consequently the threshold satisfies
+\[
+\lambda^*(cR)=c\,\lambda^*(R),\qquad\text{i.e. } \lambda^*\propto R.
+\]
+\end{claim}
+\begin{proof}
+With rewards scaled by $c$, the returns and advantages scale by $c$ and $\mathcal{L}_{\text{PG}}$ scales by $c$ (the clipping acts on the probability ratio, which does not depend on reward scale). The loss becomes $c\,\mathcal{L}_{\text{PG}}+\lambda\KL=c\,(\mathcal{L}_{\text{PG}}+(\lambda/c)\KL)$. By scale invariance this produces the same updates as $\mathcal{L}_{\text{PG}}+(\lambda/c)\KL$ with the original rewards. Hence $(c,\lambda)$ and $(1,\lambda/c)$ give identical training. A strength is above threshold at scale $c$ iff $\lambda/c$ is above threshold at scale 1.
+\end{proof}
+
+\paragraph{Numerical check.} Figure~\ref{fig:toy}(b) runs Adam on matching pennies over a grid of $(R,\alpha)$. The convergence boundary is a straight line through the origin, $\alpha^*\approx1.32\,R$ (fitted ratio between 1.31 and 1.50 over the grid), as Claim~\ref{claim:lin} predicts. Figure~\ref{fig:toy}(a) checks Proposition~\ref{prop:mmd}: the simulated boundary sits on the predicted curve.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figs_threshold_toy.png}
+\caption{Matching pennies with payoff scale $R$; blue = last iterate converges to Nash, red = it does not. (a) Proximal MMD step, $\eta=0.1$, with the curve from Proposition~\ref{prop:mmd}. (b) Adam (lr $0.05$) on both players' regularized objectives: the boundary is a ray, $\alpha^*\propto R$. Code: \texttt{project/17\_threshold\_toy.py}.}\label{fig:toy}
+\end{figure}
+
+\paragraph{Where the assumptions fail in our trainer.} These are worth checking before trusting the linear prediction:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{The value loss scales like $c^2$, not $c$.} It shares the network body with the policy, so rescaling the rewards changes the balance between the value and policy gradients in the shared layers. The policy-head parameters are unaffected.
+\item \textbf{Gradient clipping} (global norm 1.0) is applied \emph{before} Adam. Clipping multiplies each step's gradient by a factor that varies from step to step. Adam is invariant to a constant factor, not to a varying one.
+\item \textbf{Adam's $\varepsilon$} breaks invariance when gradients are tiny. This is probably negligible here.
+\item \textbf{Sampling noise.} Stochastic gradients add a second reason to need damping, and its size depends on the batch size. That fits the lower threshold we saw at 64k than at 16k games per update.
+\end{enumerate}
+
+\section{Advantage normalization: no dependence on reward scale}
+If advantages are standardized within each batch, $\hat A=(A-\bar A)/\mathrm{sd}(A)$, then rescaling the rewards by $c$ leaves $\hat A$, and hence $\mathcal{L}_{\text{PG}}$, unchanged. So $\lambda^*$ cannot depend on $c$. This is presumably why tuned-PPO studies with normalization \cite{rudolph} can use one regularization coefficient across games. It removes the reward scale, but not necessarily all differences between games: the game's structure (how strongly the players rotate relative to the spread of advantages) can still matter.
+\selfcheck{Write out why the PPO clipped objective with normalized advantages is exactly invariant to $c$, and why the value loss is not.}
+
+\section{From matching pennies to poker}
+\paragraph{What carries over.} In any two-player zero-sum game, simultaneous gradient play has a rotational (skew-symmetric) component around the equilibrium, and the KL term adds a symmetric damping component. The competition between ``rotation $\propto$ payoff scale'' and ``damping $\propto\lambda$'' is general. The exact constant (and whether the scaling is $R$ or $R^2$) depends on the optimizer and the game. The appropriate ``$R$'' in a sequential game is the typical size of the advantages, not the maximum payoff.
+
+\paragraph{A consistency check with our data.} Under uniformly random play, the standard deviation of the final payoff is $1.45$ chips in Kuhn and $4.53$ in Leduc, a ratio of about $3.1$ (maximum payoffs: 2 vs.\ 13). Under the linear prediction, Leduc's threshold should be about $3.1\times$ Kuhn's. We know $\lambda=0.2$ works on Kuhn but not the exact Kuhn threshold, so the prediction is $\lambda^*_{\text{Leduc}}\lesssim 3.1\times0.2\approx0.6$. The observed Leduc threshold is about 0.5 at 64k games per update and about 1 at 16k. That is consistent, but not a test: Kuhn and Leduc also differ in structure, not only in scale.
+
+\section{Testable predictions and the experiment}
+\paragraph{Design.} On Leduc only (fixing the game's structure), multiply every reward by $c\in\{0.25,0.5,1,2,4\}$. Sweep $\lambda$ over a log grid, and evaluate exploitability on the \emph{original} scale (unchanged code). Repeat with advantage normalization on. Optionally, sweep $\lambda$ on Kuhn to estimate its threshold directly.
+
+\paragraph{Operational threshold.} The smallest $\lambda$ whose final last-iterate exploitability is within 20\% of the plateau value (the mean over the large-$\lambda$ settings). Report it with the seed spread.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Hypothesis & Prediction for $\lambda^*(c)$ & Curves collapse when plotted against \\ \midrule
+H$_{\text{lin}}$ (scale-invariant optimizer, Claim~\ref{claim:lin}) & $\propto c$ & $\lambda/c$ \\
+H$_{\text{quad}}$ (plain gradient, Prop.~\ref{prop:mmd}) & $\propto c^2$ & $\lambda/c^2$ \\
+H$_0$ (threshold unrelated to payoff scale) & constant & $\lambda$ \\
+Advantage normalization on & constant & $\lambda$ \\ \bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Our trainer uses Adam, so we expect H$_{\text{lin}}$, with deviations from the value-loss and clipping effects above. If the curves for different $c$ collapse onto one curve when plotted against $\lambda/c$, the payoff-scale explanation is confirmed. If they collapse against $\lambda$ instead, it is refuted.
+
+\paragraph{Predict before running.} Write down $\lambda^*(c)$ for each $c$ under H$_{\text{lin}}$, starting from $\lambda^*(1)\approx0.5$ at 64k games per update. For example, $\lambda^*(4)\approx2$ and $\lambda^*(0.25)\approx0.12$. Decide in advance what result would make you reject H$_{\text{lin}}$.
+
+\section{Open points to think about}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item Proposition~\ref{prop:mmd} is local. Far from equilibrium, $\tanh$ saturates, which bounds the stretch per step. Does this change the picture for strategies near-deterministic at the start?
+\item \textbf{The refreshed magnet.} Between refreshes the magnet is fixed, so the inner dynamics are \eqref{eq:mmd} with a constant shift, and the stability condition is unchanged. The fixed point is the regularized equilibrium relative to the current magnet, and refreshing moves it toward Nash (proximal point). Convergence of that outer loop needs the inner loop to (nearly) converge within $m$ updates: is $m=50$ enough near the threshold?
+\item The learning rate enters H$_{\text{quad}}$ but, for Adam, only through the constant in H$_{\text{lin}}$. Our learning-rate-decay experiment can test whether a smaller effective step lowers the threshold.
+\end{itemize}
+
+\begin{thebibliography}{9}\small
+\bibitem{sokota} S.~Sokota et al. A unified approach to reinforcement learning, quantal response equilibria, and two-player zero-sum games. \emph{ICLR}, 2023.
+\bibitem{rudolph} M.~Rudolph et al. Reevaluating policy gradient methods for imperfect-information games. \emph{ICLR}, 2026.
+\bibitem{perolat} J.~Perolat et al. Mastering the game of Stratego with model-free multiagent reinforcement learning. \emph{Science}, 2022.
+\end{thebibliography}
+\end{document}

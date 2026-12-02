@@ -1,0 +1,270 @@
+% 6.7920 final project deck, following the course template:
+% 1 cover + 2 lightning-talk slides (2 minutes total) + 10-slide appendix (divider + 9), all explanations on the slides.
+% Build: ./build.sh -> slides.pdf      (previous 10-slide version: deck_v1.tex / slides_v1.pdf)
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,tikz}
+\graphicspath{{../figures/}}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{ink}{HTML}{222222}\definecolor{accent}{HTML}{8A1538}\definecolor{muted}{HTML}{6B6B6B}
+\definecolor{panel}{HTML}{F4F4F4}
+\setbeamercolor{frametitle}{fg=ink}\setbeamercolor{normal text}{fg=ink}\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{itemize item}{fg=accent}\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setlength{\leftmargini}{1.1em}
+
+% footer label, e.g. "Lightning talk 1 / 2" or "Project appendix 03 / 10"
+\newcommand{\slidetag}{}
+\setbeamertemplate{footline}{\vspace{-0.2em}\hspace{1.2em}{\scriptsize\color{muted}\slidetag}\hfill{\scriptsize\color{muted}\insertframenumber}\hspace{1.2em}\vspace{0.6em}}
+% labeled text block, as in the template ("PROBLEM", "CORE IDEA", ...)
+\newcommand{\blk}[2]{{\scriptsize\color{accent}\bfseries\MakeUppercase{#1}}\par\vspace{0.15em}{\footnotesize\raggedright #2\par}\vspace{0.45em}}
+% same, smaller body text for dense results slides
+\newcommand{\blks}[2]{{\scriptsize\color{accent}\bfseries\MakeUppercase{#1}}\par\vspace{0.1em}{\scriptsize\raggedright #2\par}\vspace{0.35em}}
+% boxed one-sentence message
+\newcommand{\msg}[2]{\begin{tikzpicture}\node[fill=panel,inner sep=6pt,text width=0.94\linewidth,rounded corners=2pt]
+  {{\scriptsize\color{accent}\bfseries\MakeUppercase{#1}}\\[0.2em]\normalsize #2};\end{tikzpicture}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\refs}[1]{{\color{muted}[#1]}}
+
+\begin{document}
+
+% ================================================================ COVER
+\begin{frame}[plain]
+\vspace{2.5em}
+{\small\color{accent}\bfseries 6.7920 REINFORCEMENT LEARNING \textperiodcentered{} FINAL PROJECT}\\[1.2em]
+{\LARGE\bfseries Self-Play Needs an Anchor}\\[0.4em]
+{\large Equilibrium learning with PPO, from toy poker to Hold'em}\\[2em]
+Maria Arakelyan \quad Rafael Ribeiro\\[0.3em]
+{\color{muted}December 2026}
+\end{frame}
+
+% ================================================================ LIGHTNING 1
+\renewcommand{\slidetag}{Lightning talk 1 / 2 \textperiodcentered{} two minutes total for both slides}
+\begin{frame}{Problem and core idea}
+\begin{columns}[T]
+\begin{column}{0.44\textwidth}
+\blk{Problem}{Poker needs randomized play and bluffing: a Nash equilibrium is a \emph{mixed} strategy. The simplest training recipe, PPO playing against a copy of itself, can circle around the equilibrium instead of reaching it, leaving an agent that simple strategies can exploit.}
+\blk{Core idea}{Add a KL \textbf{magnet}: penalize moving away from a frozen copy of the policy that is refreshed every 50 updates (magnetic mirror descent \refs{Sokota et al.\ 2023}). The pull turns the rotation into an inward spiral.}
+\end{column}
+\begin{column}{0.54\textwidth}
+\includegraphics[width=\linewidth]{figs_cycling.png}\\[-0.2em]
+{\scriptsize\color{muted}Matching pennies: naive self-play spirals away from the 50/50 equilibrium; averaging or a magnet converges.}
+\end{column}
+\end{columns}
+\vspace{0.3em}
+\msg{One-sentence message}{We study whether self-play PPO learns poker equilibria, and add a KL magnet toward a slowly refreshed copy of the policy, because naive self-play drifts away from equilibrium.}
+\end{frame}
+
+% ================================================================ LIGHTNING 2
+\renewcommand{\slidetag}{Lightning talk 2 / 2 \textperiodcentered{} two minutes total for both slides}
+\begin{frame}{Main result and takeaway}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\includegraphics[width=\linewidth]{figs_scale_collapse.png}\\[-0.2em]
+{\scriptsize\color{muted}Leduc Hold'em, exact exploitability of the average policy (chips/hand, lower is better). The learner's rewards are multiplied by $c$; 3 seeds, 100M self-play games per run.}
+\end{column}
+\begin{column}{0.4\textwidth}
+\blk{Main finding}{Plain self-play PPO drifts away from equilibrium the longer it trains. A KL magnet fixes this, but only if its strength $\lambda$ grows \emph{in proportion} to the payoffs: scale the rewards by $c$ and the right $\lambda$ scales by $c$, as predicted for the Adam optimizer.}
+\blk{Takeaway}{In limit Hold'em, magnet plus a few exploiting bots in training is the only variant that beats always-raise (+231 mbb/hand) and stays ahead against bots it never trained against.}
+\end{column}
+\end{columns}
+\vspace{0.2em}
+\msg{Closing sentence}{The main lesson is: self-play needs an anchor, and the anchor must be strong relative to the payoffs.}
+\end{frame}
+
+% ================================================================ APPENDIX DIVIDER
+\renewcommand{\slidetag}{Project appendix 01 / 10 \textperiodcentered{} section divider}
+\begin{frame}
+\vspace{3em}
+{\small\color{accent}\bfseries PROJECT APPENDIX}\\[0.6em]
+{\LARGE\bfseries Self-play, exploitability, and the magnet}\\[1em]
+{\color{muted}The next nine slides expand the problem, method, results and takeaway of the lightning talk:\\
+research question \textperiodcentered{} RL setting \textperiodcentered{} starting point \textperiodcentered{} core idea \textperiodcentered{} method \textperiodcentered{} evaluation \textperiodcentered{} main result \textperiodcentered{} evidence and limits \textperiodcentered{} conclusion}
+\end{frame}
+
+% ================================================================ A02
+\renewcommand{\slidetag}{Project appendix 02 / 10 \textperiodcentered{} problem: expands lightning slide 1}
+\begin{frame}{Research question and motivation}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blk{Research question}{Does self-play PPO converge to a Nash equilibrium in poker? Which cheap changes make it converge? Do conclusions from small, exactly solvable games carry over to real poker?}
+\blk{Why it matters}{Self-play is how most game agents are trained (AlphaGo, Stratego, poker bots). In imperfect-information games the equilibrium is randomized, and gradient-based players can chase each other in circles: each best-responds to the other's latest strategy. The result looks strong against itself but is exploitable.}
+\blk{Scope}{Two-player zero-sum poker; model-free PPO self-play with two cheap fixes (magnet, opponent pool). Tabular and neural equilibrium solvers serve as references. We do not try to solve Hold'em.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\blk{Motivating example: matching pennies}{Each player picks Heads or Tails; player 1 wins if they match. The only equilibrium is 50/50. Under policy-gradient self-play the current strategies orbit it and spiral outward (left panel), while their running average converges (middle).}
+\includegraphics[width=\linewidth]{figs_cycling.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A03
+\renewcommand{\slidetag}{Project appendix 03 / 10 \textperiodcentered{} problem: expands lightning slide 1}
+\begin{frame}{RL setting and objective}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blk{Setting and information}{Two-player zero-sum extensive-form game. Each player observes only its own cards and the public betting (its \emph{information state}); actions are fold / check-call / raise; reward is the chips won at the end of the hand ($\gamma=1$). One policy network plays both seats (self-play).}
+\blk{Objective}{Minimize \textbf{exploitability}, the average gain of a best-responding opponent:
+\[\varepsilon(\pi)=\tfrac12\Big[\max_{\pi_1'}u_1(\pi_1',\pi_2)+\max_{\pi_2'}u_2(\pi_1,\pi_2')\Big],\]
+with $\varepsilon(\pi)=0$ exactly when $\pi$ is a Nash equilibrium.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\blk{Game ladder}{\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Game & Size & Evaluation \\ \midrule
+von Neumann & hands $\sim U[0,1]$ & exact $\varepsilon$ + theory \\
+Kuhn & 3 cards, 12 info st. & exact $\varepsilon$ \\
+Leduc & 6 cards, 936 info st. & exact $\varepsilon$ \\
+Limit Hold'em & $\sim10^{14}$ info st. & vs.\ bots \\ \bottomrule
+\end{tabular}}
+\blk{Key assumption}{Exact best responses are computable for the three small games, so $\varepsilon$ is measured exactly (no evaluation noise). In Hold'em we can only \emph{lower-bound} $\varepsilon$ by how much simple exploiting strategies win.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A04
+\renewcommand{\slidetag}{Project appendix 04 / 10 \textperiodcentered{} method: expands lightning slide 1}
+\begin{frame}{Method choice and starting point}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blk{Starting point}{
+\textbf{CFR / CFR+} \refs{Zinkevich et al.\ 2007; Tammelin 2014}: regret minimization at every information state; the \emph{average} strategy converges. Tabular; powered the first superhuman poker bots \refs{Bowling et al.\ 2015}.\\[0.2em]
+\textbf{NFSP, Deep CFR} \refs{Heinrich \& Silver 2016; Brown et al.\ 2019}: neural versions.\\[0.2em]
+\textbf{MMD} \refs{Sokota et al.\ 2023}: policy gradient with a KL pull toward a magnet; last-iterate convergence. \textbf{Tuned PPO} is competitive on poker benchmarks \refs{Rudolph et al.\ 2026}.}
+\blk{Reason for our choice}{Self-play PPO is the simplest and most widely used recipe. We test the cheapest additions to it, rather than a full equilibrium solver.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\blk{Relevant comparison}{\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Neural & Converges \\ \midrule
+CFR+ & no & average iterate \\
+NFSP / Deep CFR & yes & average (approx.) \\
+Self-play PPO & yes & no guarantee \\
+PPO + magnet & yes & last iterate (MMD theory) \\ \bottomrule
+\end{tabular}}
+\blk{Project contribution}{A controlled test of the magnet on self-play PPO with exact evaluation: (i) the training-budget behavior of plain self-play, (ii) a magnet-strength sweep, (iii) a \textbf{reward-scaling test} of how the needed strength depends on the payoffs, with theory, (iv) a transfer test to limit Hold'em with held-out exploiting bots.\\[0.2em]
+{\scriptsize\color{muted}Closest prior evidence: deep PPO ends worse than random on Dark Hex, and Leduc gets a larger (unexplained) regularization than Kuhn \refs{Sokota et al.}; advantage normalization makes coefficients scale-free \refs{Rudolph et al.}. Not found there: exact drift curves on Leduc, a measured scaling law for the strength, a Hold'em exploit test.}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A05
+\renewcommand{\slidetag}{Project appendix 05 / 10 \textperiodcentered{} method: expands lightning slide 1}
+\begin{frame}{Core idea and intuition}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blk{Central idea}{Add one term to the PPO loss:
+\[\mathcal{L}(\theta)=\mathcal{L}_{\text{PPO}}(\theta)+\lambda\,\mathrm{KL}\big(\pi_\theta\,\|\,\pi_{\text{mag}}\big),\]
+where $\pi_{\text{mag}}$ is a frozen copy of the policy, replaced by the current policy every $m=50$ updates.}
+\blk{Why it helps}{In a zero-sum game, two gradient learners \emph{rotate} around the equilibrium (matching pennies). The KL term makes each player's problem strongly convex, so rotation alone cannot persist and the dynamics spiral inward. A fixed magnet would converge to a smoothed equilibrium; refreshing it moves the anchor toward Nash (a proximal-point method).}
+\end{column}
+\begin{column}{0.48\textwidth}
+\blk{Contrast with TRPO / PPO}{Their KL constraint or clipping anchors to the policy from \emph{one} update ago: step-size control for single-agent stability. The magnet anchors to a policy from \emph{many} updates ago, damping the slow back-and-forth between the two players.}
+\blk{Second fix tested: opponent pool}{With probability $0.5$ a game is played against a uniformly sampled past snapshot (last 8, saved every 10 updates) instead of the current self: a fictitious-play-like smoothing.}
+\blk{Connection to the question}{The magnet addresses non-convergence of self-play by adding a restoring pull toward a slowly moving reference policy. Its strength $\lambda$ trades this pull off against the reward signal, so the right $\lambda$ should depend on the payoff scale.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A06
+\renewcommand{\slidetag}{Project appendix 06 / 10 \textperiodcentered{} method: expands lightning slide 1}
+\begin{frame}{Method details}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\blk{Procedure (one update)}{\footnotesize
+\begin{enumerate}\setlength{\itemsep}{0.1em}
+\item Play $N$ games: current policy vs.\ itself (or vs.\ a pool snapshot with prob.\ $p$); random seats.
+\item Monte Carlo return = final chip result ($\gamma=1$); learned value baseline.
+\item 4 epochs of clipped PPO on the learner's decisions, loss $+\ \lambda\,\mathrm{KL}(\pi_\theta\|\pi_{\text{mag}})$.
+\item Every 50 updates: $\pi_{\text{mag}}\leftarrow\pi_\theta$. \ Every 10 updates: add a snapshot to the pool.
+\end{enumerate}}
+\blk{Inputs and outputs}{Input: OpenSpiel information-state tensor (own cards, board, betting history). Output: action probabilities (illegal actions masked) and a value estimate. Two-layer MLP, Adam, learning rate $3\cdot10^{-4}$.}
+\end{column}
+\begin{column}{0.46\textwidth}
+\blk{Implementation}{Kuhn, Leduc and von Neumann poker re-implemented in \textbf{JAX}: rollouts, PPO, pool and magnet all on the GPU, seeds $\times$ settings trained in parallel with \texttt{vmap}. Verified against OpenSpiel on 4{,}000 random games (identical observations, legal actions, payoffs). A 25-run sweep of 100M games per run takes $\sim$12 min on one H200 (MIT ORCD). Hold'em: PyTorch PPO on OpenSpiel's universal\_poker, CPU nodes.}
+\blk{What matters}{The magnet strength $\lambda$ relative to the payoff scale (we multiply the learner's rewards by $c$ to vary it, with and without advantage normalization), the batch size $N$ (gradient noise), and the learning-rate schedule (constant vs.\ linear decay). We sweep all three.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A07
+\renewcommand{\slidetag}{Project appendix 07 / 10 \textperiodcentered{} results: expands lightning slide 2}
+\begin{frame}{Evaluation setup}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\blk{Evidence and comparison}{\scriptsize
+\begin{tabular}{@{}lp{4.1cm}l@{}}
+\toprule
+Game & Runs & Metric \\ \midrule
+von Neumann & 4 variants $\times$ 3 seeds, 4.1M games; bet sizes $B\in\{0.5,1,2,4\}$ & exact $\varepsilon$ \\
+Kuhn & 4 variants $\times$ 3 seeds, 2M games & exact $\varepsilon$ \\
+Leduc & batch $\{4\text{k},16\text{k},64\text{k}\}$ $\times$ $\lambda\in\{0,.2,.5,1,2,5\}$ $\times$ pool $\{0,.5\}$; 3--5 seeds, 100M games & exact $\varepsilon$ \\
+Leduc, scaling & rewards $\times c$, $c\in\{\frac14,\dots,4\}$, $\lambda\in\{0,\frac18,\dots,8\}$, 3 seeds; adv.\ normalization; LR decay (5 seeds) & exact $\varepsilon$ \\
+Hold'em & 8 variants $\times$ 3 seeds, 20M hands & mbb/hand \\ \bottomrule
+\end{tabular}}
+\blk{Baselines}{CFR+ (exact reference), tabular MMD, Deep CFR, NFSP (OpenSpiel implementations, single runs).}
+\end{column}
+\begin{column}{0.42\textwidth}
+\blk{Procedure and uncertainty}{Exploitability of the current policy (\emph{last iterate}) and of the running average of evaluated policies (\emph{average iterate}), 60 times per run. We report the mean over seeds with each seed shown; ``final'' = mean of the last 5 evaluations. Hold'em: duplicate matches (each deal played twice with seats swapped) against always-raise, always-call and random, plus four \emph{held-out} rule bots never used in training.}
+\blk{Link to the claim}{Exact $\varepsilon$ removes evaluation noise; seeds and the batch-size sweep separate gradient noise from genuine drift; held-out bots test whether a Hold'em fix generalizes or only patches one leak.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A08
+\renewcommand{\slidetag}{Project appendix 08 / 10 \textperiodcentered{} results: expands lightning slide 2}
+\begin{frame}{Main result: the needed magnet strength scales with the payoffs}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\includegraphics[width=\linewidth]{figs_scale_collapse_2x2.png}\\[-0.2em]
+{\scriptsize\color{muted}Leduc, 64k games/update, 100M games/run, 3 seeds; final = mean of last 5 evaluations; dotted = no magnet.}
+\end{column}
+\begin{column}{0.51\textwidth}
+\blks{Precise finding}{Without a magnet the last iterate ends at 1.2--1.8 chips/hand. A magnet brings it to $\approx$0.4--0.7 and the average to $\approx$0.2 (Deep CFR: 0.36, tabular MMD: 0.48), but where it starts working moves with the payoff scale $c$:\\[0.15em]
+{\scriptsize\begin{tabular}{@{}lccccc@{}}
+\toprule
+reward scale $c$ & $\frac14$ & $\frac12$ & 1 & 2 & 4 \\ \midrule
+threshold $\lambda^*$ (last iter.\ $\le0.9$) & $\le\!\frac18$ & $\frac14$ & $\frac12$ & 1 & 2 \\ \bottomrule
+\end{tabular}}\\[0.2em]
+Against $\lambda/c$ all five scales line up (mismatch 0.06, vs.\ 0.12--0.20 against $\lambda$ and 0.07--0.10 against $\lambda/c^2$). Too strong a magnet also hurts, again at a fixed $\lambda/c\gtrsim8$.}
+\blks{Why linear: theory}{Plain mirror descent with step $\eta$ needs $\lambda^*\approx\eta c^2/2$ (proved for matching pennies). Adam divides each step by the gradient size, so $c\,\mathcal{L}_{\text{PG}}+\lambda\,\mathrm{KL}$ trains like $\mathcal{L}_{\text{PG}}+(\lambda/c)\,\mathrm{KL}$: only $\lambda/c$ matters. With normalized advantages $c$ drops out; the curves then coincide for $\lambda\ge2$.}
+\blks{Main conclusion}{``Strong relative to the payoffs'' is a measurable law, $\lambda^*\propto c$ under Adam. It explains why Kuhn's $\lambda=0.2$ fails on Leduc, whose returns are $\approx3\times$ larger.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A09
+\renewcommand{\slidetag}{Project appendix 09 / 10 \textperiodcentered{} results: expands lightning slide 2}
+\begin{frame}{Supporting evidence and limitations}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blks{No anchor: more training makes it worse}{\includegraphics[width=\linewidth]{figs_leduc_gpu.png}\\[-0.1em]
+Leduc, 3 seeds. Plain PPO is best after 2--13M games, then drifts up (4k batch ends at 3.2, worse than untrained, $\approx$2.2). Bigger batches cut noise, not drift; $\lambda=1$ stays flat; the pool gives no consistent gain. \textbf{LR decay is no substitute}: without a magnet it freezes the drifted policy (1.41$\to$1.82); with $\lambda=1$ it helps a little (0.69$\to$0.46). Small games: von Neumann bluffing thresholds within 0.02; Kuhn $\varepsilon$ 0.20$\to$0.05 with the magnet.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\blks{Hold'em: anchor + opponents needed}{\includegraphics[width=0.92\linewidth]{figs_holdem_robust.png}\\[-0.1em]
+mbb/hand, 10{,}000 duplicate deals, 3 seeds; right of the line: bots never seen in training. Exploiting bots alone patch always-raise ($-58$) but lose 1{,}209 to late aggression; magnet 1.0 alone mostly stops folding. \textbf{Bots + magnet 1.0}: +231 vs.\ always-raise, +134 vs.\ held-out bots.}
+\blks{Limits and scope}{Last iterate far from CFR+ ($3\cdot10^{-4}$); short, untuned baselines; scaling test: 3 seeds, one game, one batch size, threshold slope 1.0--1.6 depending on the cut; held-out bots are all aggressive, so Hold'em measures robustness to aggression (a lower bound on exploitability).}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ A10
+\renewcommand{\slidetag}{Project appendix 10 / 10 \textperiodcentered{} takeaway: expands lightning slide 2}
+\begin{frame}{Conclusion and takeaway}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\blk{Answer to the question}{Plain self-play PPO does not converge: in Leduc it drifts away from equilibrium the longer it trains. A refreshed KL magnet fixes most of this wherever we can measure exactly, but only above a strength threshold that grows in proportion to the payoff scale under Adam ($\lambda^*\propto c$), as our analysis predicts; learning-rate decay and the opponent pool do not substitute for it. In Hold'em, the anchor needs the right opponents too: magnet plus exploiting bots is the only variant that beats always-raise and stays ahead of held-out bots.}
+\blk{What the project contributes}{A controlled, exactly evaluated test of a recent idea (the magnet) on the most common self-play recipe, a characterization of when it works, and a diagnosis of why self-play agents remain exploitable in real poker.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\msg{Final takeaway}{Self-play optimizes against itself, not against everyone; an anchor strong enough to dominate the payoff signal makes it converge.}
+\vspace{0.5em}
+\blk{Next step}{Set $\lambda$ from the measured payoff scale (or normalize advantages, which we found removes most of the dependence), check the law on larger games and other optimizers, and test whether population methods (PSRO, exploiter leagues) close the Hold'em gap that cheap fixes leave.}
+\blk{References}{\tiny Bowling et al., Science 2015 \textperiodcentered{} Brown et al., ICML 2019 \textperiodcentered{} Ferguson \& Ferguson, 2003 \textperiodcentered{} Heinrich \& Silver, 2016 \textperiodcentered{} Kalogiannis \& Farina, NeurIPS 2025 \textperiodcentered{} Lanctot et al.\ (OpenSpiel), 2019 \textperiodcentered{} Perolat et al., Science 2022 \textperiodcentered{} Rudolph et al., ICLR 2026 \textperiodcentered{} Sokota et al., ICLR 2023 \textperiodcentered{} Tammelin, 2014 \textperiodcentered{} Zinkevich et al., NeurIPS 2007.\\ AI disclosure: generative AI helped write code and slides; the experiment design, analysis and conclusions are ours.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

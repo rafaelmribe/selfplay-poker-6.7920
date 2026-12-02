@@ -1,0 +1,59 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\sect}[1]{\vspace{4pt}{\normalsize\bfseries #1}\par}
+\begin{document}
+
+{\large\bfseries Does Self-Play Learn to Bluff? Equilibrium Learning from Toy Poker to Hold'em}\\
+6.7920 Reinforcement Learning, Fall 2026 \textperiodcentered{} Maria Arakelyan and Rafael Ribeiro
+
+We will compare and improve self-play reinforcement learning methods for poker, measuring how close each gets to a Nash equilibrium on a ladder of games that ends in Texas Hold'em.
+
+\sect{Challenge}
+Poker is the classic testbed for learning in imperfect-information games: good play must be randomized and must bluff. Regret-based solvers (CFR, CFR+) compute equilibria in small games and powered superhuman bots~[3,4,10], and deep variants such as NFSP and Deep CFR scale them with neural networks~[5,6]. Running a standard RL algorithm in self-play is simpler, but its policies can cycle instead of converging, because each player keeps best-responding to the other. Recent work challenges the view that this rules self-play out: regularized policy gradient (magnetic mirror descent, MMD) converges in the last iterate~[7], tuned PPO matches or beats FP-, double-oracle- and CFR-based deep methods on exact benchmarks~[8], and regularized alternating policy gradient provably converges~[9]. It remains unclear which simple ingredients make self-play work, and whether results on small exactly-solvable games carry over to larger ones.
+
+\sect{Problem}
+Two players, zero-sum, imperfect information. We train policies $\pi=(\pi_1,\pi_2)$ by self-play and measure \emph{exploitability} $\varepsilon(\pi)=\tfrac12\big[\max_{\pi_1'}u_1(\pi_1',\pi_2)+\max_{\pi_2'}u_2(\pi_1,\pi_2')\big]$, the average amount a best-responding opponent gains ($\varepsilon=0$ exactly at a Nash equilibrium). We plan to (i) compare tabular and deep methods on a common exploitability-versus-compute scale; (ii) test whether two cheap fixes to self-play PPO, an \emph{opponent pool} of past snapshots and an MMD-style \emph{magnet} KL penalty toward a slowly refreshed past policy, reduce cycling; (iii) check whether the ranking on small games holds in limit Hold'em.
+
+\sect{Game ladder and evaluation}
+\begin{center}\footnotesize
+\begin{tabular}{@{}p{4.6cm}p{6.6cm}p{6.2cm}@{}}
+\toprule
+Game & Why & Evaluation \\ \midrule
+von Neumann poker (hands $\sim U[0,1]$, one bet) & continuous hands; closed-form equilibrium with bluffing~[1] & exact $\varepsilon$; learned vs.\ true bet/call thresholds \\
+Kuhn poker (3 cards) & classic toy poker; game value $-1/18$~[2] & exact $\varepsilon$ \\
+Leduc Hold'em (6 cards, 2 rounds) & standard deep-RL benchmark~[2] & exact $\varepsilon$ vs.\ CFR+ \\
+Heads-up limit Texas Hold'em & real poker; essentially solved~[10] & head-to-head win rate (mbb/hand) between methods \\ \bottomrule
+\end{tabular}
+\end{center}
+
+\sect{Proposed approach}
+\textbf{Methods:} CFR+ (reference), MMD, NFSP, Deep CFR, and self-play PPO with and without the opponent pool and magnet. For each we track the last iterate and the average iterate. \textbf{Tools:} OpenSpiel~[11] for games, baselines and exact exploitability, plus our own von Neumann poker environment. Small games run on laptops; Hold'em runs on MIT ORCD GPUs (H200/L40S). \textbf{Experiments:} exploitability curves vs.\ episodes and wall-clock over several seeds; ablations of pool size, magnet strength and refresh rate; bluffing plots (betting probability vs.\ hand strength); a round-robin Hold'em tournament. \textbf{Preliminary results:} CFR+ reproduces the Kuhn value $-1/18$ and Leduc value $-0.0856$; on von Neumann poker, naive self-play's last iterate oscillates (exploitability $\approx 0.01$) while its average and MMD's last iterate converge. \textbf{Risks:} Hold'em training may not converge in our time budget; the fallback is a complete study on the three exactly solvable games.
+
+{\footnotesize
+\textbf{References.}
+[1] Ferguson \& Ferguson (2003), On the Borel and von Neumann poker models, \emph{Game Theory Appl.}\ 9.
+[2] Kuhn (1950); Southey et al.\ (2005), Bayes' bluff, \emph{UAI}.
+[3] Zinkevich et al.\ (2007), \emph{NeurIPS}.
+[4] Tammelin (2014), CFR+, arXiv:1407.5042.
+[5] Heinrich \& Silver (2016), NFSP, arXiv:1603.01121.
+[6] Brown et al.\ (2019), Deep CFR, \emph{ICML}.
+[7] Sokota et al.\ (2023), MMD, \emph{ICLR}.
+[8] Rudolph et al.\ (2026), \emph{ICLR}.
+[9] Kalogiannis \& Farina (2025), \emph{NeurIPS}.
+[10] Bowling et al.\ (2015), \emph{Science} 347.
+[11] Lanctot et al.\ (2019), OpenSpiel, arXiv:1908.09453.
+\par}
+
+\textbf{AI Disclosure:} Generative AI was used to help write this proposal, but the ideas and content are our own.
+
+\textbf{Collaboration notice:} On coming up with this topic, we discussed with Lara Pontes, PhD Student in Operations Research at MIT.
+
+\end{document}
