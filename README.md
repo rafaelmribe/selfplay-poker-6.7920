@@ -13,7 +13,7 @@ MIT 6.7920 (Fall 2026) final project, Maria Arakelyan and Rafael Ribeiro.
 | Folder | Contents |
 |---|---|
 | `slides/` | `deck.tex` → `slides.pdf` (build with `slides/build.sh`); `archive/` holds the first 10-slide version |
-| `theory/` | `threshold_theory.tex/.pdf`: why the needed magnet strength scales with the payoffs (MMD vs. Adam vs. advantage normalization) |
+| `theory/` | `summary.tex/.pdf`: theoretical summary of the games, methods and results (start here). `threshold_theory.tex/.pdf`: why the needed magnet strength scales with the payoffs (MMD vs. Adam vs. advantage normalization) |
 | `code/` | All experiments: game implementations, PPO trainers, analysis/plot scripts, `cluster/` Slurm scripts for MIT ORCD |
 | `code/results/` | Raw results (JSON): `jax/` (von Neumann, Kuhn, Leduc runs), `holdem/` (Hold'em training, robustness, folds) |
 | `code/checkpoints/` | Trained Hold'em agents (`holdem__<variant>__s<seed>.pt`, 8 variants × 3 seeds) |
