@@ -11,7 +11,7 @@ d = json.load(open("results/jax/leduc_final_b16384.json"))
 x = np.array(d["x"]) / 1e6
 cfg = [(r["config"]["magnet_coef"], r["config"]["pool_prob"]) for r in d["runs"]]
 Y = np.array(d["expl"])
-SER = [(0.0, "#D9622B", "plain self-play PPO"), (1.0, "#2B6CB0", "PPO + magnet (λ = 1)")]
+SER = [(0.0, "#D9622B", "plain self-play PPO"), (1.0, "#2B6CB0", "PPO + anchor (λ = 1)")]
 
 plt.rcParams.update({"font.size": 15, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.edgecolor": "#9AA0A6", "axes.labelcolor": "#3D4452",

@@ -23,10 +23,10 @@ T = import_module("06_holdem")  # load_agent, finished_checkpoints
 
 VARIANTS = ["ppo", "ppo_pool", "ppo_magnet", "ppo_pool_magnet",
             "ppo_magnet1", "ppo_pool_magnet1", "ppo_bots", "ppo_bots_magnet1"]
-LABEL = {"ppo": "PPO", "ppo_pool": "PPO + pool", "ppo_magnet": "PPO + magnet 0.2",
-         "ppo_pool_magnet": "PPO + pool + magnet 0.2", "ppo_magnet1": "PPO + magnet 1.0",
-         "ppo_pool_magnet1": "PPO + pool + magnet 1.0", "ppo_bots": "PPO + bots in pool",
-         "ppo_bots_magnet1": "PPO + bots + magnet 1.0"}
+LABEL = {"ppo": "PPO", "ppo_pool": "PPO + pool", "ppo_magnet": "PPO + anchor 0.2",
+         "ppo_pool_magnet": "PPO + pool + anchor 0.2", "ppo_magnet1": "PPO + anchor 1.0",
+         "ppo_pool_magnet1": "PPO + pool + anchor 1.0", "ppo_bots": "PPO + bots in pool",
+         "ppo_bots_magnet1": "PPO + bots + anchor 1.0"}
 SEEN = ["call", "raise"]
 HELD_OUT = list(H.RuleAgent.STYLES)
 OPPONENTS = SEEN + ["random"] + HELD_OUT

@@ -32,7 +32,7 @@ avg_x, avg_y = np.cumsum(xs) / np.arange(1, T + 1), np.cumsum(ys) / np.arange(1,
 mx, my = run(1.0)
 panels = [(xs, ys, "#257de0", "Naive self-play: last iterate\nspirals away from equilibrium"),
           (avg_x, avg_y, "#f47230", "Same run, average of iterates:\nconverges to equilibrium"),
-          (mx, my, "#00b894", "Self-play + magnet (MMD):\nlast iterate converges")]
+          (mx, my, "#00b894", "Self-play + KL anchor:\nlast iterate converges")]
 for ax, (px, py, col, title) in zip(axes, panels):
     ax.plot(px, py, color=col, lw=1.5)
     ax.scatter(px[0], py[0], color="#444444", s=25, zorder=3)

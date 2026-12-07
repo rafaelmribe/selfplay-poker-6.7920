@@ -41,7 +41,7 @@ def panel(ax, which, scaled):
     ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
     ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.grid(color="#e6e6e6", lw=0.6)
-    ax.set_xlabel("magnet strength  $\\lambda / c$" if scaled else "magnet strength  $\\lambda$")
+    ax.set_xlabel("anchor strength  $\\lambda / c$" if scaled else "anchor strength  $\\lambda$")
 
 
 # 1x2, average iterate (lightning slide)
@@ -53,7 +53,7 @@ axes[0].set_ylabel("exploitability (chips/hand)")
 nomag = np.mean([v[2][v[0] == 0][0] for v in data.values()])
 for ax in axes:
     ax.axhline(nomag, color="#999999", lw=1, ls=":")
-axes[0].text(0.14, nomag + 0.03, "no magnet (mean over $c$)", fontsize=8, color="#777777")
+axes[0].text(0.14, nomag + 0.03, "no anchor (mean over $c$)", fontsize=8, color="#777777")
 axes[1].legend(frameon=False, fontsize=8, title="reward scale", title_fontsize=8, loc="upper center")
 plt.tight_layout()
 plt.savefig("../figures/figs_scale_collapse.png", dpi=200)
