@@ -6,21 +6,15 @@ MIT 6.7920 (Fall 2026) final project, Maria Arakelyan and Rafael Ribeiro.
 
 **Thesis.** Self-play needs an anchor, and the anchor must be strong relative to the payoffs.
 
-**Deliverable.** A 13-slide deck: cover, 2 lightning-talk slides and a 10-slide appendix. It is due Sun 12/6 at 11:59 PM; presentations are 12/8 and 12/10. There is no final report.
-
 ## Where things are
 
 | Folder | Contents |
 |---|---|
-| `slides/` | `deck.tex` → `slides.pdf` (build with `slides/build.sh`); `archive/` holds the first 10-slide version |
-| `theory/` | `summary.tex/.pdf`: theoretical summary of the games, methods and results (start here). `threshold_theory.tex/.pdf`: why the needed magnet strength scales with the payoffs (MMD vs. Adam vs. advantage normalization) |
 | `code/` | All experiments: game implementations, PPO trainers, analysis/plot scripts, `cluster/` Slurm scripts for MIT ORCD |
 | `code/results/` | Raw results (JSON): `jax/` (von Neumann, Kuhn, Leduc runs), `holdem/` (Hold'em training, robustness, folds) |
 | `code/checkpoints/` | Trained Hold'em agents (`holdem__<variant>__s<seed>.pt`, 8 variants × 3 seeds) |
-| `figures/` | Every figure the scripts produce (`figs_*.png`); the deck and theory note read from here |
-| `proposal/` | Project proposal; course slide template; `archive_same_day_delivery/` = the earlier topic we dropped |
-| `notes/` | Background reading notes on multi-agent RL and game theory |
-| `archive/` | Dropped directions (`truco/`) and an early report draft (Nov 18) |
+| `figures/` | Every figure the scripts produce (`figs_*.png`) |
+| `archive/truco/` | A dropped direction (heads-up Truco engine and CFR solver) |
 
 ## Main results (summaries with all numbers)
 
