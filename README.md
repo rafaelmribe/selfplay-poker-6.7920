@@ -14,7 +14,6 @@ MIT 6.7920 (Fall 2026) final project, Maria Arakelyan and Rafael Ribeiro.
 | `code/results/` | Raw results (JSON): `jax/` (von Neumann, Kuhn, Leduc runs), `holdem/` (Hold'em training, robustness, folds) |
 | `code/checkpoints/` | Trained Hold'em agents (`holdem__<variant>__s<seed>.pt`, 8 variants × 3 seeds) |
 | `figures/` | Every figure the scripts produce (`figs_*.png`) |
-| `archive/truco/` | A dropped direction (heads-up Truco engine and CFR solver) |
 
 ## Main results (summaries with all numbers)
 
